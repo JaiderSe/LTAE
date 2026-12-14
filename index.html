@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=}, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+
+    
+<div id="chat-pa" style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:12px;padding:16px;font-family:Arial,sans-serif">
+  <h3 style="margin-top:0">Asistente virtual</h3>
+  <div id="chat-pa-mensajes" style="height:300px;overflow-y:auto;padding:10px;background:#f7f8fa;border-radius:8px;margin-bottom:12px">
+    <p><b>Asistente:</b> ¡Hola! ¿En qué puedo ayudarte?</p>
+  </div>
+  <form id="chat-pa-form" style="display:flex;gap:8px">
+    <input id="chat-pa-pregunta" type="text" placeholder="Escribe tu pregunta..." required style="flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:6px">
+    <button type="submit" style="padding:10px 14px;border:0;border-radius:6px;background:#185abd;color:white;cursor:pointer">Enviar</button>
+  </form>
+  <p id="chat-pa-estado" style="font-size:12px;color:#666"></p>
+</div>
+
+<script>
+(function () {
+  const endpoint = "";
+  const form = document.getElementById("chat-pa-form");
+  const input = document.getElementById("chat-pa-pregunta");
+  const messages = document.getElementById("chat-pa-mensajes");
+  const status = document.getElementById("chat-pa-estado");
+
+  function addMessage(who, text) {
+    const p = document.createElement("p");
+    const b = document.createElement("b");
+    b.textContent = who + ": ";
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(text));
+    messages.appendChild(p);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMessage("Tú", message);
+    input.value = "";
+    status.textContent = "Consultando...";
+    
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: message })
+      });
+
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      addMessage("Asistente", data.reply || "No se recibió una respuesta.");
+      status.textContent = "";
+    } catch (error) {
+      status.textContent =
+        "No se pudo conectar. Comprueba el flujo, la autenticación y CORS.";
+    }
+  });
+})();
+</script>
+   
+
+<script>
+(() => {
+  /* ---------- CONFIGURACIÓN (lo único que necesitas editar) ---------- */
+  const CONFIG = {
+    endpoint: "", // URL del disparador HTTP de Power Automate
+    titulo: "a",
+    subtitulo: "",
+    saludo: "¡Hola! ¿En qué puedo ayudarte?",
+    placeholder: "Escribe tu pregunta...",
+    posicion: "right", // "right" o "left"
+    margen: 20,        // separación (px) respecto al borde de la pantalla
+    logoAvatar: "",
+    logoPie: ""
+  };
+
+  if (document.getElementById("met-chat-host")) return; // evita duplicados
+
+  const host = document.createElement("div");
+  host.id = "met-chat-host";
+  const root = host.attachShadow({ mode: "open" });
+
+  root.innerHTML = `
+  <style>
+    :host{ all: initial; }
+*{ margin:0; padding:0; box-sizing:border-box; }
+
+/* Las variables (--teal, --teal-dark, --teal-light, --text-dark, --text-gray,
+   --border-gray, --bg-light, --white) vienen del :root de la página */
+
+.w{
+  position:fixed;
+  bottom:var(--m);
+  z-index:2147483000;
+  font-family:'Segoe UI', Arial, Helvetica, sans-serif;
+  color:var(--text-dark);
+}
+.w.right{ right:var(--m); }
+.w.left{ left:var(--m); }
+
+/* ----- Burbuja (misma lógica que .tutor-badge / .maestria-badge) ----- */
+.launcher{
+  width:62px; height:62px;
+  border:none; border-radius:50%;
+  background:var(--teal);
+  color:var(--white);
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 10px 30px rgba(0,0,0,.15);
+  border-bottom:4px solid var(--teal-dark);
+  transition:.2s;
+}
+.launcher:hover{ background:var(--teal-dark); }
+.launcher:focus-visible{ outline:2px solid var(--teal-dark); outline-offset:3px; }
+.launcher svg{ width:28px; height:28px; fill:none; stroke:currentColor;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.launcher .ico-close{ display:none; }
+.w.open .launcher .ico-chat{ display:none; }
+.w.open .launcher .ico-close{ display:block; }
+
+/* ----- Panel (mismo borde/radio/sombra que .hero) ----- */
+.panel{
+  position:absolute;
+  bottom:78px;
+  width:380px;
+  height:min(560px, calc(100vh - 120px));
+  display:flex; flex-direction:column;
+  background:var(--white);
+  border:1px solid var(--border-gray);
+  border-radius:6px;
+  overflow:hidden;
+  box-shadow:0 10px 30px rgba(0,0,0,.15);
+  opacity:0; visibility:hidden;
+  transform:translateY(16px);
+  transform-origin:bottom right;
+  transition:.2s;
+}
+.w.right .panel{ right:0; }
+.w.left .panel{ left:0; transform-origin:bottom left; }
+.w.open .panel{ opacity:1; visibility:visible; transform:none; }
+
+/* ----- Encabezado (mismo estilo que .u1mk-unit-title / .u1mk-unit-badge) ----- */
+.header{
+  display:flex; align-items:center; gap:12px;
+  padding:14px 16px;
+  background:var(--bg-light);
+  border-bottom:1px solid var(--border-gray);
+}
+.avatar{
+  width:46px; height:46px; flex-shrink:0;
+  border-radius:50%; overflow:hidden;
+  border:5px solid var(--teal);              /* como .hero-image-clip */
+  background:var(--white);
+  box-shadow:0 10px 30px rgba(0,0,0,.15);
+}
+.avatar img{ width:100%; height:100%; object-fit:cover; object-position:center 30%; display:block; }
+.htext{ min-width:0; flex:1; }
+.eyebrow{ font-size:13px; line-height:1.3; color:var(--text-dark); }   /* como .hero-eyebrow */
+.title{ font-size:21px; font-weight:700; color:var(--teal); line-height:1.1; }  /* como .hero-title */
+.online{ display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--text-gray); }
+.online::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--teal); }
+.close{
+  border:none; background:transparent; cursor:pointer;
+  width:32px; height:32px; border-radius:50%;
+  color:var(--text-gray); font-size:22px; line-height:1;
+}
+.close:hover{ background:rgba(0,0,0,.08); color:var(--text-dark); }
+.close:focus-visible{ outline:2px solid var(--teal-dark); }
+
+/* ----- Mensajes (scrollbar igual a .hero-desc) ----- */
+.messages{
+  flex:1; overflow-y:auto;
+  padding:16px;
+  display:flex; flex-direction:column; gap:12px;
+  background:var(--white);
+}
+.messages::-webkit-scrollbar{ width:6px; }
+.messages::-webkit-scrollbar-thumb{ background:#045182; border-radius:10px; }
+.messages::-webkit-scrollbar-track{ background:#ececec; }
+
+.msg{
+  max-width:86%;
+  padding:10px 14px;
+  font-size:14.5px; line-height:1.7;          /* como .hero-desc */
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+/* asistente = misma tarjeta que .topic-card */
+.msg.assistant{
+  align-self:flex-start;
+  background:linear-gradient(180deg,#fff 0%,#fafafa 100%);
+  border:1px solid var(--border-gray);
+  border-bottom:4px solid var(--teal-light);
+  border-radius:6px;
+}
+/* usuario = misma píldora que .tutor-badge */
+.msg.user{
+  align-self:flex-end;
+  background:var(--teal); color:var(--white);
+  border-radius:30px;
+  padding:12px 22px;
+}
+.label{ display:block; margin-bottom:3px; font-size:12px; font-weight:600; letter-spacing:.3px; }
+.msg.assistant .label{ color:var(--teal-dark); }
+.msg.user .label{ color:rgba(255,255,255,.85); }
+
+/* ----- Pie ----- */
+.footer{
+  padding:12px 16px 8px;
+  background:var(--bg-light);
+  border-top:1px solid var(--border-gray);
+}
+form{ display:flex; gap:8px; }
+input{
+  flex:1; min-width:0;
+  padding:11px 16px;
+  font-family:inherit; font-size:14px; color:var(--text-dark);
+  background:var(--white);
+  border:1px solid var(--border-gray);
+  border-bottom:4px solid var(--teal-light);   /* como .topic-card */
+  border-radius:30px; outline:none;
+}
+input::placeholder{ color:var(--text-gray); }
+input:focus{ border-color:var(--teal); border-bottom-color:var(--teal); }
+.send{
+  padding:0 20px; border:none; border-radius:30px;
+  background:var(--teal); color:var(--white);
+  font-family:inherit; font-size:14px; font-weight:700; cursor:pointer;
+  transition:.2s;
+}
+.send:hover{ background:var(--teal-dark); }
+.send:focus-visible{ outline:2px solid var(--teal-dark); outline-offset:2px; }
+.send:disabled{ opacity:.6; cursor:not-allowed; }
+.status{ min-height:16px; margin:6px 4px 0; font-size:12px; color:var(--text-gray); }
+.logo{ display:flex; justify-content:center; padding:4px 0 2px; }
+.logo img{ width:150px; height:auto; }
+
+/* ----- Móvil ----- */
+@media (max-width:480px){
+  .panel{
+    position:fixed;
+    left:8px; right:8px; bottom:8px;
+    width:auto;
+    height:calc(100vh - 16px);
+    height:calc(100dvh - 16px);
+    transform-origin:bottom center;
+  }
+  .w.open .launcher{ visibility:hidden; }
+}
+@media (prefers-reduced-motion:reduce){
+  .panel,.launcher{ transition:none; }
+}
+  </style>
+
+  <div class="w">
+    <section class="panel" id="panel" role="dialog" aria-label="Asistente virtual" aria-hidden="true">
+      <header class="header">
+        <div class="avatar"><img id="img-avatar" alt="Logo de la Maestría en Educación en Tecnología"></div>
+        <div class="htext">
+          <div class="eyebrow" id="subtitulo"></div>
+          <div class="title" id="titulo"></div>
+          <span class="online">En línea</span>
+        </div>
+        <button class="close" id="cerrar" type="button" aria-label="Cerrar chat">&times;</button>
+      </header>
+
+      <div class="messages" id="mensajes" aria-live="polite" aria-label="Conversación"></div>
+
+      <footer class="footer">
+        <form id="form">
+          <input id="pregunta" type="text" autocomplete="off" maxlength="2000" required aria-label="Escribe tu pregunta">
+          <button class="send" id="enviar" type="submit">Enviar</button>
+        </form>
+        <p class="status" id="estado" role="status"></p>
+        <div class="logo"><img id="img-pie" alt="Universidad Distrital - Facultad de Ciencias y Educación"></div>
+      </footer>
+    </section>
+
+    <button class="launcher" id="burbuja" type="button" aria-label="Abrir asistente virtual" aria-expanded="false" aria-controls="panel">
+      <svg class="ico-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.8 8.8 0 0 1-3.6-.8L3 21l1.9-5.1A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
+      <svg class="ico-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+  </div>`;
+
+  document.body.appendChild(host);
+
+  /* ---------- Referencias ---------- */
+  const $ = (id) => root.getElementById(id);
+  const wrap = root.querySelector(".w");
+  const panel = $("panel");
+  const launcher = $("burbuja");
+  const form = $("form");
+  const input = $("pregunta");
+  const messages = $("mensajes");
+  const status = $("estado");
+  const sendButton = $("enviar");
+
+  /* ---------- Aplicar configuración ---------- */
+  wrap.classList.add(CONFIG.posicion === "left" ? "left" : "right");
+  wrap.style.setProperty("--m", CONFIG.margen + "px");
+  $("titulo").textContent = CONFIG.titulo;
+  $("subtitulo").textContent = CONFIG.subtitulo;
+  $("img-avatar").src = CONFIG.logoAvatar;
+  $("img-pie").src = CONFIG.logoPie;
+  input.placeholder = CONFIG.placeholder;
+
+  /* ---------- Mensajes ---------- */
+  function addMessage(role, text) {
+    const msg = document.createElement("div");
+    msg.className = "msg " + role;
+
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = role === "user" ? "Tú" : "Asistente";
+
+    const content = document.createElement("div");
+    content.textContent = String(text);
+
+    msg.append(label, content);
+    messages.appendChild(msg);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  addMessage("assistant", CONFIG.saludo);
+
+  /* ---------- Abrir / cerrar ---------- */
+  function setOpen(open) {
+    wrap.classList.toggle("open", open);
+    launcher.setAttribute("aria-expanded", String(open));
+    launcher.setAttribute("aria-label", open ? "Cerrar asistente virtual" : "Abrir asistente virtual");
+    panel.setAttribute("aria-hidden", String(!open));
+    if (open) {
+      setTimeout(() => input.focus(), 200);
+      messages.scrollTop = messages.scrollHeight;
+    } else {
+      launcher.focus();
+    }
+  }
+
+  launcher.addEventListener("click", () => setOpen(!wrap.classList.contains("open")));
+  $("cerrar").addEventListener("click", () => setOpen(false));
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && wrap.classList.contains("open")) setOpen(false);
+  });
+
+  /* ---------- Envío a Power Automate ---------- */
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+    if (!message || sendButton.disabled) return;
+
+    addMessage("user", message);
+    input.value = "";
+    sendButton.disabled = true;
+    status.textContent = "Consultando...";
+
+    try {
+      if (!CONFIG.endpoint) {
+        throw new Error("Falta configurar CONFIG.endpoint con la URL de Power Automate.");
+      }
+
+      const response = await fetch(CONFIG.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: message })
+      });
+
+      const responseText = await response.text();
+      console.log("Estado HTTP:", response.status);
+      console.log("Respuesta original de Power Automate:", responseText);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${responseText}`);
+      }
+
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (error) {
+        throw new Error("Respuesta no JSON. Contenido recibido: " + responseText.slice(0, 1000));
+      }
+
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("El flujo respondió, pero no devolvió el campo 'reply'.");
+      }
+
+      addMessage("assistant", data.reply);
+      status.textContent = "";
+
+    } catch (error) {
+      console.error("Error al consultar Power Automate:", error);
+      status.textContent = "No fue posible obtener una respuesta. Revisa la consola del navegador.";
+      addMessage("assistant", "Lo siento, no pude conectarme con el servicio. Inténtalo nuevamente.");
+
+    } finally {
+      sendButton.disabled = false;
+      input.focus();
+    }
+  });
+})();
+</script>
+
+
+
+
+</body>
+</html>
